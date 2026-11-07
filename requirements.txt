@@ -12,3 +12,5 @@ numpy
 lmdb
 aiodns
 groq
+av
+rlottie-python
