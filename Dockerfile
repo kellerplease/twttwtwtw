@@ -2,11 +2,11 @@ FROM python:3.11-slim-bookworm AS builder
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_ROOT_USER_ACTION=ignore
 
 WORKDIR /build
-
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         build-essential \
@@ -20,6 +20,7 @@ RUN apt-get update && \
         libffi-dev \
         libssl-dev \
         liblmdb-dev \
+    && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
 RUN python -m venv /opt/venv
@@ -28,11 +29,11 @@ ENV PATH="/opt/venv/bin:$PATH"
 
 COPY requirements.txt .
 
-RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --upgrade pip setuptools wheel && \
+RUN python -m pip install --upgrade pip setuptools wheel && \
     pip install --prefer-binary -r requirements.txt && \
     pip check
 
+    
 FROM python:3.11-slim-bookworm AS runtime
 
 WORKDIR /app
@@ -73,6 +74,7 @@ RUN apt-get update && \
         libgomp1 \
         fonts-dejavu-core \
         tini \
+    && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
     && ln -s "$(find /usr/lib -name libjemalloc.so.2 -print -quit)" \
         /usr/local/lib/libjemalloc.so.2
@@ -88,14 +90,15 @@ RUN groupadd --system --gid 10001 bot && \
         --gid bot \
         --home-dir /app \
         --shell /usr/sbin/nologin \
-        bot && \
-    mkdir -p /app/data /app/cache && \
+        bot
+
+COPY . .
+
+RUN mkdir -p /app/data /app/cache && \
     chown -R bot:bot /app/data /app/cache
 
 ENV HOME=/app \
     XDG_CACHE_HOME=/app/cache
-
-COPY . .
 
 USER bot
 
