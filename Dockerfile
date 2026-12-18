@@ -7,6 +7,7 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_ROOT_USER_ACTION=ignore
 
 WORKDIR /build
+
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         build-essential \
@@ -27,13 +28,13 @@ RUN python -m venv /opt/venv
 
 ENV PATH="/opt/venv/bin:$PATH"
 
+# Установка зависимостей
 COPY requirements.txt .
 
 RUN python -m pip install --upgrade pip setuptools wheel && \
     pip install --prefer-binary -r requirements.txt && \
     pip check
 
-    
 FROM python:3.11-slim-bookworm AS runtime
 
 WORKDIR /app
@@ -45,6 +46,7 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONHASHSEED=random \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_NO_CACHE_DIR=1 \
+    PIP_ROOT_USER_ACTION=ignore \
     PATH="/opt/venv/bin:$PATH" \
     DATA_DIR=/app/data \
     TZ=MSK-3
@@ -84,23 +86,11 @@ ENV LD_PRELOAD=/usr/local/lib/libjemalloc.so.2 \
 
 COPY --from=builder /opt/venv /opt/venv
 
-RUN groupadd --system --gid 10001 bot && \
-    useradd --system \
-        --uid 10001 \
-        --gid bot \
-        --home-dir /app \
-        --shell /usr/sbin/nologin \
-        bot
-
 COPY . .
 
-RUN mkdir -p /app/data /app/cache && \
-    chown -R bot:bot /app/data /app/cache
+RUN mkdir -p /app/data /app/cache
 
-ENV HOME=/app \
-    XDG_CACHE_HOME=/app/cache
-
-USER bot
+ENV XDG_CACHE_HOME=/app/cache
 
 EXPOSE 8000
 
